@@ -1,0 +1,184 @@
+---
+title: "Labor and Employment Dashboard: Philippines"
+output:
+  flexdashboard::flex_dashboard:
+    orientation: rows
+    vertical_layout: fill
+    theme: flatly
+---
+
+```{r setup, include = FALSE}
+library(flexdashboard)
+library(tidyverse)
+library(plotly)
+library(DT)
+library(knitr)
+
+d     <- read_csv("data/processed/analysis_data.csv", show_col_types = FALSE)
+d3    <- read_csv("data/processed/d3_clean.csv", show_col_types = FALSE)
+coefs <- read_csv("data/processed/model_coefficients.csv", show_col_types = FALSE)
+logit <- read_csv("data/processed/logistic_metrics.csv", show_col_types = FALSE)
+cmx   <- read_csv("data/processed/confusion_matrix.csv", show_col_types = FALSE)
+fc    <- read_csv("data/processed/forecast_table.csv", show_col_types = FALSE)
+
+avg_unemp <- mean(d$unemployment_rate_pct, na.rm = TRUE)
+avg_2020  <- mean(d$unemployment_rate_pct[d$year == 2020], na.rm = TRUE)
+acc       <- logit$value[logit$metric == "Accuracy"]
+fc_point  <- fc$point[1]
+```
+
+Overview
+=====================================================================
+
+Row {data-height=160}
+---------------------------------------------------------------------
+
+### Average regional unemployment, 2014 to 2023
+
+```{r}
+valueBox(sprintf("%.1f%%", avg_unemp), icon = "fa-users", color = "primary")
+```
+
+### Average in 2020 (pandemic peak)
+
+```{r}
+valueBox(sprintf("%.1f%%", avg_2020), icon = "fa-chart-line", color = "warning")
+```
+
+### Logistic model accuracy (test set)
+
+```{r}
+valueBox(sprintf("%.1f%%", acc * 100), icon = "fa-bullseye", color = "info")
+```
+
+### Forecast for each quarter, 2027 to 2029
+
+```{r}
+valueBox(sprintf("%.2f%%", fc_point), icon = "fa-crystal-ball", color = "success")
+```
+
+Row
+---------------------------------------------------------------------
+
+### The problem
+
+Unemployment differs widely across the regions of the Philippines. This dashboard shows which regional factors are linked to unemployment, whether poverty explains the differences, and what the national rate may do over the next three years. Decision-maker: the Regional Office of DOLE.
+
+### Data sources
+
+- PSA TABLE 11.1: labor force by region, 2014 to 2023
+- PSA Table 1a: poverty incidence among families, 2018, 2021, and 2023
+- PSA Labor Force Survey: quarterly unemployment rate, 2005 to 2026
+- World Bank SL.UEM.TOTL.ZS: modeled ILO estimates for the Philippines and ASEAN neighbors
+
+Explore
+=====================================================================
+
+Row {data-height=450}
+---------------------------------------------------------------------
+
+### Unemployment rate by year
+
+```{r}
+p1 <- ggplot(d, aes(x = factor(year), y = unemployment_rate_pct)) +
+  geom_boxplot(fill = "lightblue") +
+  labs(x = "Year", y = "Unemployment rate (%)")
+ggplotly(p1)
+```
+
+### Population and unemployment, by region-year
+
+```{r}
+p2 <- ggplot(d, aes(x = pop_15plus_thousands, y = unemployment_rate_pct,
+                    label = region)) +
+  geom_point(color = "steelblue") +
+  geom_smooth(method = "lm", se = FALSE, color = "darkred") +
+  labs(x = "Population aged 15 and over (thousands)", y = "Unemployment rate (%)")
+ggplotly(p2)
+```
+
+Row {data-height=550}
+---------------------------------------------------------------------
+
+### Region-year data (searchable)
+
+```{r}
+d |>
+  select(region, year, unemployment_rate_pct, lfpr_pct,
+         underemployment_rate_pct, pop_15plus_thousands,
+         poverty_incidence_families_pct) |>
+  datatable(rownames = FALSE, options = list(pageLength = 10))
+```
+
+Models
+=====================================================================
+
+Row {data-height=500}
+---------------------------------------------------------------------
+
+### Multiple regression (model m3): coefficients
+
+```{r}
+coefs |>
+  mutate(across(where(is.numeric), ~ round(.x, 4))) |>
+  datatable(rownames = FALSE, options = list(dom = "t"))
+```
+
+Underemployment and population are significant predictors of unemployment. Each one-point rise in underemployment is associated with about 0.11 points higher unemployment. Poverty incidence is not significant after controlling for the other variables.
+
+### Logistic model: test-set confusion matrix
+
+```{r}
+cmx |>
+  mutate(Prediction = if_else(Prediction == "1", "Predicted above median",
+                              "Predicted below median")) |>
+  pivot_wider(names_from = Reference, values_from = Freq,
+              names_prefix = "Actual ") |>
+  kable()
+```
+
+Row {data-height=300}
+---------------------------------------------------------------------
+
+### Logistic model metrics
+
+```{r}
+logit |>
+  mutate(value = round(value, 3)) |>
+  kable()
+```
+
+The model correctly identifies most regions below the median (specificity 86%), but it misses about half of the regions above it (sensitivity 55%). For DOLE, a missed high-unemployment region is the costlier error, so a lower threshold should be tested.
+
+Forecast
+=====================================================================
+
+Row {data-height=500}
+---------------------------------------------------------------------
+
+### Unemployment rate and 12-quarter forecast, 2027 to 2029
+
+```{r}
+p3 <- ggplot() +
+  geom_line(data = d3, aes(x = period, y = unemployment_rate_pct),
+            color = "steelblue") +
+  geom_ribbon(data = fc, aes(x = period, ymin = lo95, ymax = hi95),
+              fill = "grey80", alpha = 0.6) +
+  geom_ribbon(data = fc, aes(x = period, ymin = lo80, ymax = hi80),
+              fill = "grey60", alpha = 0.6) +
+  geom_line(data = fc, aes(x = period, y = point), color = "darkred") +
+  labs(x = "Year", y = "Unemployment rate (%)")
+ggplotly(p3)
+```
+
+Row {data-height=400}
+---------------------------------------------------------------------
+
+### Forecast table (80% and 95% intervals)
+
+```{r}
+fc |>
+  select(quarter, point, lo80, hi80, lo95, hi95) |>
+  mutate(across(where(is.numeric), ~ round(.x, 2))) |>
+  datatable(rownames = FALSE, options = list(dom = "t", pageLength = 12))
+```
