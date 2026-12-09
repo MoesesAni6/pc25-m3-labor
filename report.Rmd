@@ -1,0 +1,724 @@
+---
+title: "Industry Analytics & Predictive Dashboard: Labor and Employment Analytics in the Philippines"
+author: "Group Labor: Moeses Ani, Bellie Guelas, Eunice Rivera"
+date: "`r format(Sys.Date(), '%B %d, %Y')`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    number_sections: true
+    code_folding: hide
+    theme: flatly
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE,
+                      fig.width = 8, fig.height = 5)
+library(tidyverse)
+library(janitor)
+library(knitr)
+library(car)
+library(lmtest)
+library(effectsize)
+library(emmeans)
+library(caret)
+library(pROC)
+library(forecast)
+set.seed(2027)
+```
+
+```{r load-data}
+d_analysis <- read_csv("data/processed/analysis_data.csv", show_col_types = FALSE) |>
+  mutate(year_f = factor(year))
+d3_clean   <- read_csv("data/processed/d3_clean.csv", show_col_types = FALSE)
+d4_clean   <- read_csv("data/processed/d4_clean.csv", show_col_types = FALSE)
+```
+
+# Executive Summary
+
+Unemployment in the Philippine regions averaged 5.6% between 2014 and 2023, but it ranged from 2.4% to 13.4%. The gap between regions is large, and the national rate spiked in 2020 during the pandemic, reaching an average of 9.6% across regions before falling to 3.9% in 2023.
+
+This study used four datasets: (1) PSA TABLE 11.1, the labor force by region, 2014 to 2023; (2) PSA Table 1a, poverty incidence among families by region, for 2018, 2021, and 2023; (3) PSA quarterly unemployment rate, 2005 to 2026; and (4) World Bank modeled ILO unemployment estimates for the Philippines and four ASEAN neighbors, 2005 to 2025.
+
+Key findings:
+
+1. **Population size is the clearest predictor of unemployment.** Regions with larger working-age populations have higher unemployment (correlation 0.48). Each additional 1,000 people aged 15 and over is associated with about 0.34 percentage points higher unemployment.
+2. **Underemployment is also linked to unemployment.** In the multiple regression model, each one-point rise in underemployment is associated with about 0.11 points higher unemployment, holding other factors constant.
+3. **Poverty does not explain unemployment differences.** Regions with high and low poverty incidence do not differ significantly in unemployment (p = 0.17 to 0.22 in the tests; p = 0.64 after adjusting for population).
+4. **A logistic model identifies high-unemployment regions with moderate accuracy.** Accuracy was 72.5% and the AUC was 0.80, but sensitivity was only 54.5%, so about half of the high-unemployment regions were missed.
+5. **The national unemployment rate is expected to stay near 5.5%, but the uncertainty is very wide.** An ARIMA(0,1,1) model forecasts 5.55% for each quarter of 2027 to 2029. The 95% interval widens from 2.60% to 8.50% in 2027 Q1 to 0.35% to 10.75% in 2029 Q4.
+
+Recommendations:
+
+1. Monitor underemployment and labor force size alongside the unemployment rate, and compare regions using rates rather than raw counts.
+2. Do not use poverty incidence alone to target employment programs, because it did not predict unemployment differences in this data.
+3. Use the logistic model only as a screening tool, with a lower threshold (for example 0.4) to catch more high-unemployment regions.
+4. Plan for uncertainty. Set trigger thresholds for action rather than relying on a single point forecast.
+
+# Introduction
+
+## Problem statement
+
+Unemployment differs widely across the regions of the Philippines, and it is not clear which regional factors are most closely associated with it. Without this information, the Regional Office of DOLE cannot target its employment programs efficiently. This study identifies the regional factors linked to unemployment, tests whether poverty and regional differences matter, and forecasts the national unemployment rate.
+
+## Research questions
+
+1. Which regional factors are most strongly associated with the unemployment rate?
+2. Do regions with high and low poverty incidence differ in unemployment rate?
+3. How accurately can a logistic model predict whether a region's unemployment rate is above the annual median?
+4. What is the expected national unemployment rate over the next 12 quarters?
+
+## Decision-maker
+
+The Regional Office of the Department of Labor and Employment (DOLE).
+
+# Data
+
+## Datasets
+
+| ID | Dataset | Organization | Role |
+|---|---|---|---|
+| D1 | TABLE 11.1: Total Population 15 Years Old and Over by Employment Status and Region, 2014 to 2023 | Philippine Statistics Authority (PSA) | Primary |
+| D2 | Table 1a: Annual Per Capita Poverty Threshold and Poverty Incidence Among Families, 2018, 2021, 2023 | Philippine Statistics Authority (PSA) | Supplementary |
+| D3 | Rates Key Employment Indicators: Unemployment Rate, April 2005 to October 2026 | Philippine Statistics Authority (PSA) | Time series |
+| D4 | Unemployment, total (% of total labor force), modeled ILO estimate (SL.UEM.TOTL.ZS) | World Bank | Validation |
+
+**Data dictionary and joining.** D1 was pivoted from wide to long format, and its five indicators were spread into columns, giving 170 region-year rows. D2 was pivoted the same way, and its region names were harmonized with D1 (for example, "NCR" and "National Capital Region (NCR)"). D1 and D2 were joined with a left join on region and year. The Negros Island Region appears in D2 but not in D1, so it is excluded from the analysis. Only 2018, 2021, and 2023 have poverty data, so 51 of 170 rows have values for the poverty variables. The full data dictionary is in `data/data_dictionary.csv`.
+
+```{r data-inventory}
+kable(read_csv("data/data_inventory.csv", show_col_types = FALSE)[, c("id", "rows", "cols", "unit_of_observation", "join_key", "role")],
+      caption = "Table 0. Data inventory (raw files)")
+```
+
+# Part A. Data Cleaning
+
+The cleaning script (`scripts/01_cleaning.R`) imported each raw file as delivered by its publisher, skipped the title and metadata lines, handled the "." missing-value code in D3, removed the footnote markers from region names, and reshaped the data to analysis format.
+
+```{r cleaning-log}
+cleaning_log <- read_csv("data/processed/cleaning_log.csv", show_col_types = FALSE)
+kable(cleaning_log, caption = "Table 1. Cleaning log")
+```
+
+**Missing values.** The poverty variables have 119 missing values each (the rows for 2014 to 2017, 2019, 2020, and 2022). These were left as NA rather than imputed, because the poverty statistics were not published for those years. Imputing them would create values that do not exist in any source. All other variables are complete.
+
+```{r missing-values}
+na_counts <- colSums(is.na(d_analysis))
+kable(tibble(variable = names(na_counts), missing = as.integer(na_counts)) |> filter(missing > 0),
+      caption = "Table 2. Missing values by variable")
+```
+
+**Duplicates.** Checking for duplicate region-year pairs found none, so no rows were removed. The count stays at 170.
+
+**Outliers.** The IQR rule (below Q1 − 1.5 × IQR or above Q3 + 1.5 × IQR) was applied to the five main numeric variables.
+
+```{r outliers}
+out_vars <- c("unemployment_rate_pct", "lfpr_pct", "underemployment_rate_pct",
+              "pop_15plus_thousands", "poverty_incidence_families_pct")
+
+outlier_summary <- map_dfr(out_vars, function(v) {
+  x <- d_analysis[[v]]
+  q1 <- quantile(x, 0.25, na.rm = TRUE)
+  q3 <- quantile(x, 0.75, na.rm = TRUE)
+  lo <- q1 - 1.5 * (q3 - q1)
+  hi <- q3 + 1.5 * (q3 - q1)
+  tibble(variable = v, n_outliers = sum(x < lo | x > hi, na.rm = TRUE),
+         lower_fence = round(lo, 2), upper_fence = round(hi, 2))
+})
+kable(outlier_summary, caption = "Table 3. Outliers by the IQR rule")
+```
+
+**Decision on outliers: keep all of them.** The flagged values are real observations. The high unemployment values mostly come from 2020 and 2021, the pandemic years, and the large population values come from the largest regions. Removing or capping them would hide the events the study is trying to explain.
+
+# Part B. Exploratory Data Analysis
+
+## Descriptive statistics
+
+```{r eda-descriptives}
+desc_overall <- d_analysis |>
+  select(unemployment_rate_pct, lfpr_pct, employment_rate_pct, underemployment_rate_pct,
+         pop_15plus_thousands, poverty_incidence_families_pct, poverty_threshold_php) |>
+  pivot_longer(everything(), names_to = "variable", values_to = "value") |>
+  group_by(variable) |>
+  summarise(n = sum(!is.na(value)), mean = mean(value, na.rm = TRUE),
+            median = median(value, na.rm = TRUE), sd = sd(value, na.rm = TRUE),
+            min = min(value, na.rm = TRUE), max = max(value, na.rm = TRUE)) |>
+  mutate(across(where(is.numeric), ~ round(.x, 2)))
+kable(desc_overall, caption = "Table 4. Descriptive statistics of the numeric variables")
+
+desc_by_year <- d_analysis |>
+  group_by(year) |>
+  summarise(n = sum(!is.na(unemployment_rate_pct)),
+            mean = mean(unemployment_rate_pct, na.rm = TRUE),
+            median = median(unemployment_rate_pct, na.rm = TRUE),
+            sd = sd(unemployment_rate_pct, na.rm = TRUE),
+            min = min(unemployment_rate_pct, na.rm = TRUE),
+            max = max(unemployment_rate_pct, na.rm = TRUE)) |>
+  mutate(across(where(is.numeric), ~ round(.x, 2)))
+kable(desc_by_year, caption = "Table 5. Regional unemployment rate by year (%)")
+```
+
+## Charts
+
+```{r eda-histogram, fig.cap = "Figure 1. Distribution of regional unemployment rates, 2014 to 2023. Source: PSA, TABLE 11.1."}
+ggplot(d_analysis, aes(x = unemployment_rate_pct)) +
+  geom_histogram(bins = 15, fill = "steelblue", color = "white") +
+  labs(title = "Distribution of regional unemployment rates, 2014 to 2023",
+       x = "Unemployment rate (%)", y = "Number of region-years",
+       caption = "Source: PSA, TABLE 11.1 (Philippine Statistical Yearbook)")
+```
+
+```{r eda-boxplot, fig.cap = "Figure 2. Unemployment rate by year. Source: PSA, TABLE 11.1."}
+ggplot(d_analysis, aes(x = factor(year), y = unemployment_rate_pct)) +
+  geom_boxplot(fill = "lightblue") +
+  labs(title = "Regional unemployment rate by year, 2014 to 2023",
+       x = "Year", y = "Unemployment rate (%)",
+       caption = "Source: PSA, TABLE 11.1 (Philippine Statistical Yearbook)")
+```
+
+```{r eda-scatter, fig.cap = "Figure 3. Poverty incidence and unemployment rate, 2018, 2021, and 2023. Source: PSA, Table 1a and TABLE 11.1."}
+d_analysis |>
+  filter(!is.na(poverty_incidence_families_pct)) |>
+  ggplot(aes(x = poverty_incidence_families_pct, y = unemployment_rate_pct)) +
+  geom_point(color = "steelblue", size = 2) +
+  geom_smooth(method = "lm", se = TRUE, color = "darkred") +
+  labs(title = "Poverty incidence and unemployment rate by region",
+       x = "Poverty incidence among families (%)", y = "Unemployment rate (%)",
+       caption = "Source: PSA, Table 1a (poverty) and TABLE 11.1 (labor)")
+```
+
+```{r eda-bar, fig.cap = "Figure 4. Average unemployment rate by region, 2014 to 2023. Source: PSA, TABLE 11.1."}
+d_analysis |>
+  group_by(region) |>
+  summarise(avg_unemp = mean(unemployment_rate_pct, na.rm = TRUE)) |>
+  ggplot(aes(x = reorder(region, avg_unemp), y = avg_unemp)) +
+  geom_col(fill = "steelblue") +
+  coord_flip() +
+  labs(title = "Average unemployment rate by region, 2014 to 2023",
+       x = "Region", y = "Average unemployment rate (%)",
+       caption = "Source: PSA, TABLE 11.1 (Philippine Statistical Yearbook)")
+```
+
+```{r eda-line, fig.cap = "Figure 5. Unemployment rate of the Philippines: PSA quarterly series and World Bank annual series. Sources: PSA LFS; World Bank WDI."}
+d4_ph <- d4_clean |> filter(country == "Philippines")
+
+ggplot() +
+  geom_line(data = d3_clean, aes(x = period, y = unemployment_rate_pct, color = "PSA (quarterly)"),
+            linewidth = 0.7) +
+  geom_line(data = d4_ph, aes(x = year, y = unemployment_rate_pct, color = "World Bank (annual)"),
+            linewidth = 0.9) +
+  scale_color_manual(values = c("PSA (quarterly)" = "steelblue",
+                                "World Bank (annual)" = "darkred"), name = "Source") +
+  labs(title = "Unemployment rate of the Philippines, 2005 to 2025",
+       x = "Year", y = "Unemployment rate (%)",
+       caption = "Source: PSA LFS (Rates Key Employment Indicators); World Bank WDI (SL.UEM.TOTL.ZS)")
+```
+
+```{r eda-heatmap, fig.cap = "Figure 6. Correlation heatmap of the numeric variables (51 region-years with poverty data). Source: PSA, Table 1a and TABLE 11.1."}
+cor_vars <- d_analysis |>
+  select(unemployment_rate_pct, employment_rate_pct, lfpr_pct,
+         underemployment_rate_pct, pop_15plus_thousands,
+         poverty_incidence_families_pct, poverty_threshold_php) |>
+  drop_na()
+
+cor_long <- as.data.frame(as.table(cor(cor_vars)))
+
+ggplot(cor_long, aes(x = Var1, y = Var2, fill = Freq)) +
+  geom_tile(color = "white") +
+  geom_text(aes(label = round(Freq, 2)), size = 3) +
+  scale_fill_gradient2(low = "darkred", mid = "white", high = "steelblue",
+                       midpoint = 0, limits = c(-1, 1)) +
+  labs(title = "Correlation among the numeric variables", x = NULL, y = NULL,
+       fill = "Correlation", caption = "Source: PSA, Table 1a and TABLE 11.1") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+```{r eda-pairs, fig.cap = "Figure 7. Scatter plot matrix of selected variables (base R). Source: PSA, Table 1a and TABLE 11.1."}
+pairs(cor_vars[, c("unemployment_rate_pct", "lfpr_pct",
+                   "underemployment_rate_pct", "poverty_incidence_families_pct")],
+      main = "Scatter plot matrix of selected variables, 2014 to 2023")
+```
+
+## Insights
+
+1. **The average regional unemployment rate is 5.6%, with a wide range.** Rates run from 2.4% to 13.4%, and the standard deviation is 2.1 points (Table 4).
+2. **2020 was an outlier year.** The average regional rate rose to 9.6% in 2020, compared with 4.8% in 2018, and fell to 3.9% by 2023 (Table 5, Figure 2).
+3. **NCR had the highest average unemployment (about 8%), and Cagayan Valley had the lowest (about 4%)** (Figure 4).
+4. **Population size is the strongest correlate of unemployment (r = 0.48).** Poverty incidence is negatively correlated with unemployment (r = −0.20), but the relationship is weak (Figure 6).
+5. **Poverty incidence and population are negatively correlated (r = −0.52),** so larger regions tend to have lower poverty incidence (Figure 6).
+
+# Part C. Hypothesis Testing
+
+Significance level α = 0.05 throughout.
+
+## Test 1: Unemployment in high-poverty versus low-poverty regions
+
+```{r test1-setup}
+d_pov <- d_analysis |>
+  filter(!is.na(poverty_incidence_families_pct)) |>
+  mutate(poverty_group = if_else(poverty_incidence_families_pct >
+                                   median(poverty_incidence_families_pct),
+                                 "High poverty", "Low poverty"))
+table(d_pov$poverty_group)
+```
+
+**Hypotheses.** H₀: the unemployment rate distributions are the same for high- and low-poverty regions (μ_high = μ_low). H₁: the distributions differ (μ_high ≠ μ_low).
+
+**Test choice and assumptions.** The Shapiro-Wilk test by group gave p = 0.003 for high poverty (not normal) and p = 0.092 for low poverty (normal). Because one group is not normal, the Mann-Whitney U test (Wilcoxon rank-sum) was chosen. The Welch t-test is shown as a reference.
+
+```{r test1-assumptions}
+d_pov |>
+  group_by(poverty_group) |>
+  summarise(n = n(), shapiro_p = shapiro.test(unemployment_rate_pct)$p.value)
+```
+
+```{r test1-results}
+t.test(unemployment_rate_pct ~ poverty_group, data = d_pov, var.equal = FALSE)
+wilcox.test(unemployment_rate_pct ~ poverty_group, data = d_pov, exact = FALSE)
+cohens_d(unemployment_rate_pct ~ poverty_group, data = d_pov)
+```
+
+**Results.** Mann-Whitney W = 252.5, p = 0.174. Welch t-test t = −1.23, df = 47.7, p = 0.224. Cohen's d = −0.34 (small to moderate, with a 95% CI from −0.90 to 0.21). The mean unemployment rate was 4.92% in high-poverty regions and 5.57% in low-poverty regions.
+
+**Decision.** p > 0.05, so H₀ is not rejected. There is not enough evidence that unemployment differs between high- and low-poverty regions. A large p-value means insufficient evidence, not proof of no difference, and with 51 observations the test has limited power.
+
+## Test 2: Unemployment differences across years
+
+**Hypotheses.** H₀: the mean unemployment rate is the same in all years. H₁: at least one year differs.
+
+**Test choice and assumptions.** The ANOVA residuals were not normal (Shapiro-Wilk p = 0.0005), so the Kruskal-Wallis test is the primary test. The ANOVA is shown for reference. Levene's test gave p = 0.051, which is borderline for equal variance.
+
+```{r test2-assumptions}
+aov_res <- aov(unemployment_rate_pct ~ year_f, data = d_analysis)
+shapiro.test(residuals(aov_res))
+leveneTest(unemployment_rate_pct ~ year_f, data = d_analysis)
+```
+
+```{r test2-results}
+summary(aov_res)
+eta_squared(aov_res)
+kruskal.test(unemployment_rate_pct ~ year_f, data = d_analysis)
+```
+
+**Results.** Kruskal-Wallis χ² = 65.69, df = 9, p = 1.06 × 10⁻¹⁰. ANOVA F(9, 160) = 19.57, p < 0.001, η² = 0.52.
+
+**Decision.** p < 0.001, so H₀ is rejected. Unemployment differed significantly across years. Roughly half of the variation in unemployment is explained by the year, and the largest differences come from 2020 and 2021.
+
+## Test 3: Association between unemployment and poverty incidence
+
+**Hypotheses.** H₀: ρ = 0 (no association). H₁: ρ ≠ 0.
+
+**Test choice and assumptions.** Both variables failed the Shapiro-Wilk normality test (unemployment p = 0.002, poverty incidence p = 0.0004), so the Spearman rank correlation is the primary test. Pearson is shown for reference.
+
+```{r test3-assumptions}
+shapiro.test(d_pov$unemployment_rate_pct)
+shapiro.test(d_pov$poverty_incidence_families_pct)
+```
+
+```{r test3-results}
+cor.test(d_pov$unemployment_rate_pct, d_pov$poverty_incidence_families_pct,
+         method = "spearman", exact = FALSE)
+cor.test(d_pov$unemployment_rate_pct, d_pov$poverty_incidence_families_pct,
+         method = "pearson")
+```
+
+**Results.** Spearman ρ = −0.23, p = 0.111. Pearson r = −0.20, 95% CI −0.45 to 0.08, p = 0.163.
+
+**Decision.** p > 0.05, so H₀ is not rejected. The direction is negative, but there is not enough evidence of an association.
+
+# Part D. Linear Regression
+
+## Data split and models
+
+The data were split 70/30 into training and test sets with `set.seed(2027)`. The simple model was fitted on 70% of the 170 region-years (119 training rows) and tested on the remaining 30% (51 rows). The multiple models used the 51 rows with poverty data (36 training rows and 15 test rows).
+
+```{r reg-split}
+set.seed(2027)
+idx   <- sample(seq_len(nrow(d_analysis)), size = round(0.7 * nrow(d_analysis)))
+train <- d_analysis[idx, ]
+test  <- d_analysis[-idx, ]
+
+d_pov2 <- d_analysis |>
+  filter(!is.na(poverty_incidence_families_pct)) |>
+  mutate(year_f = droplevels(year_f))
+
+idx2 <- sample(seq_len(nrow(d_pov2)), size = round(0.7 * nrow(d_pov2)))
+tr2  <- d_pov2[idx2, ]
+te2  <- d_pov2[-idx2, ]
+
+rmse <- function(actual, pred) sqrt(mean((actual - pred)^2))
+mae  <- function(actual, pred) mean(abs(actual - pred))
+```
+
+## Simple regression
+
+```{r reg-simple}
+m_simple <- lm(unemployment_rate_pct ~ pop_15plus_thousands, data = train)
+summary(m_simple)
+
+pred_s <- predict(m_simple, newdata = test)
+c(RMSE = rmse(test$unemployment_rate_pct, pred_s), MAE = mae(test$unemployment_rate_pct, pred_s))
+```
+
+$$\hat{Y} = 4.327 + 0.000344\,X$$
+
+where Y is the unemployment rate (%) and X is the population aged 15 and over (thousands). The slope means that each additional 1,000 people aged 15 and over is associated with about 0.34 percentage points higher unemployment. The model explains 18.7% of the variation (R² = 0.187, p < 0.001). Test RMSE = 1.68 and MAE = 1.34.
+
+## Multiple regression
+
+```{r reg-multiple}
+m1 <- lm(unemployment_rate_pct ~ lfpr_pct + pop_15plus_thousands, data = tr2)
+m2 <- lm(unemployment_rate_pct ~ lfpr_pct + pop_15plus_thousands +
+           underemployment_rate_pct + poverty_incidence_families_pct, data = tr2)
+m3 <- lm(unemployment_rate_pct ~ lfpr_pct + pop_15plus_thousands +
+           underemployment_rate_pct + poverty_incidence_families_pct + year_f, data = tr2)
+
+comparison <- tibble(
+  model = c("m1", "m2", "m3"),
+  adj_r2 = c(summary(m1)$adj.r.squared, summary(m2)$adj.r.squared, summary(m3)$adj.r.squared),
+  AIC = c(AIC(m1), AIC(m2), AIC(m3)))
+kable(comparison |> mutate(across(where(is.numeric), ~ round(.x, 3))),
+      caption = "Table 6. Candidate multiple regression models (training set)")
+
+test_results <- tibble(
+  model = c("m1", "m2", "m3"),
+  RMSE = c(rmse(te2$unemployment_rate_pct, predict(m1, te2)),
+           rmse(te2$unemployment_rate_pct, predict(m2, te2)),
+           rmse(te2$unemployment_rate_pct, predict(m3, te2))),
+  MAE  = c(mae(te2$unemployment_rate_pct, predict(m1, te2)),
+           mae(te2$unemployment_rate_pct, predict(m2, te2)),
+           mae(te2$unemployment_rate_pct, predict(m3, te2))))
+kable(test_results |> mutate(across(where(is.numeric), ~ round(.x, 2))),
+      caption = "Table 7. Test-set RMSE and MAE")
+
+vif(m2)
+vif(m3)
+```
+
+Model m3 had the highest adjusted R² (0.82), the lowest AIC (97.3), and the lowest test RMSE (1.58) on the single split. All variance inflation factors were below 2 (the highest was 1.8), so multicollinearity is not a concern.
+
+## Stability check across 50 random splits
+
+A single 70/30 split of 51 rows is unstable, so each model was tested on 50 different random splits.
+
+```{r reg-stability}
+res <- map_dfr(1:50, function(s) {
+  set.seed(s)
+  idx_s <- sample(seq_len(nrow(d_pov2)), size = round(0.7 * nrow(d_pov2)))
+  tr <- d_pov2[idx_s, ]
+  te <- d_pov2[-idx_s, ]
+  m2s <- lm(unemployment_rate_pct ~ lfpr_pct + pop_15plus_thousands +
+              underemployment_rate_pct + poverty_incidence_families_pct, data = tr)
+  m3s <- lm(unemployment_rate_pct ~ lfpr_pct + pop_15plus_thousands +
+              underemployment_rate_pct + poverty_incidence_families_pct + year_f, data = tr)
+  tibble(seed = s,
+         rmse_m2 = rmse(te$unemployment_rate_pct, predict(m2s, te)),
+         rmse_m3 = rmse(te$unemployment_rate_pct, predict(m3s, te)))
+})
+summary(res[, c("rmse_m2", "rmse_m3")])
+sum(res$rmse_m2 < res$rmse_m3)
+```
+
+Model m3 had a lower test RMSE than m2 in 49 of 50 splits (median 1.19 for m3 versus 1.89 for m2). **Model m3 was selected** as the final model. Its test RMSE ranged from 0.79 to 1.85 across splits, so the single-split value of 1.58 should not be read as precise.
+
+## Final model equation (m3)
+
+```{r reg-final-coefs}
+round(summary(m3)$coefficients, 4)
+```
+
+$$\hat{Y} = 9.153 - 0.114\,X_1 + 0.00038\,X_2 + 0.106\,X_3 - 0.043\,X_4 + 2.146\,D_{2021} - 0.436\,D_{2023}$$
+
+where Y = unemployment rate (%), X₁ = labor force participation rate (%), X₂ = population aged 15 and over (thousands), X₃ = underemployment rate (%), X₄ = poverty incidence among families (%), and D₂₀₂₁ and D₂₀₂₃ are indicators for those years (the reference year is 2018).
+
+**Interpretation, holding the other variables constant:**
+- Each one-point increase in underemployment is associated with 0.11 points higher unemployment (p = 0.001).
+- Each additional 1,000 people aged 15 and over is associated with 0.00038 points higher unemployment (p < 0.001).
+- Each one-point increase in the labor force participation rate is associated with 0.11 points lower unemployment (p = 0.028).
+- Each one-point increase in poverty incidence is associated with 0.04 points lower unemployment (p = 0.044).
+- Unemployment in 2021 was 2.15 points higher than in 2018 (p < 0.001), consistent with the pandemic effect.
+
+**Model m2 for comparison:** ŷ = 6.367 − 0.089 X₁ + 0.00055 X₂ + 0.156 X₃ − 0.023 X₄. Its coefficients for population and underemployment are significant, but its test RMSE is higher than m3.
+
+# Part E. Model Diagnostics and Ethics
+
+```{r diag-plots, fig.cap = "Figure 8. Diagnostic plots for model m3."}
+par(mfrow = c(2, 2))
+plot(m3)
+par(mfrow = c(1, 1))
+```
+
+```{r diag-tests}
+shapiro.test(residuals(m3))
+bptest(m3)
+vif(m3)
+
+n_m3   <- nobs(m3)
+cooks  <- cooks.distance(m3)
+cat("Cook's D threshold (4/n):", round(4 / n_m3, 4), "\n")
+cat("Number of influential points:", sum(cooks > 4 / n_m3), "\n")
+```
+
+```{r influence-check}
+tr2[c(4, 28, 30), c("region", "year", "unemployment_rate_pct", "poverty_incidence_families_pct")]
+
+tr2_clean <- tr2[-c(4, 28, 30), ]
+m3_noinf <- lm(unemployment_rate_pct ~ lfpr_pct + pop_15plus_thousands +
+                 underemployment_rate_pct + poverty_incidence_families_pct + year_f,
+               data = tr2_clean)
+summary(m3_noinf)
+```
+
+## Diagnostic verdicts
+
+| Assumption | Method | Result | Verdict |
+|---|---|---|---|
+| Linearity | Residuals vs. fitted | Slight curve at high fitted values (8 to 10%) | Borderline. Stated as a limitation. |
+| Normality of residuals | Q-Q plot, Shapiro-Wilk | p = 0.403 | Passed |
+| Equal variance | Scale-location, Breusch-Pagan | p = 0.131 | Passed |
+| Multicollinearity | VIF | Highest value 1.8 (threshold 5) | Passed |
+| Influential points | Cook's distance (threshold 4/n = 0.111) | Rows 4, 28, and 30 | Investigated; sensitivity check done |
+
+**Influential points.** The three flagged rows are Davao Region 2021, BARMM 2018, and NCR 2021. They are real observations, not data errors. Removing them left the adjusted R² almost unchanged (0.820 to 0.821). The residual standard error fell from 0.83 to 0.77. The labor force participation coefficient lost significance (p = 0.028 to 0.089), so the report presents the full model as primary and the model without these three rows as a sensitivity check.
+
+## Ethics statement
+
+The model uses data from 17 regions over 10 years, and it includes 2020 and 2021, the pandemic years, which had unusually high unemployment. Training on these years may bias estimates of typical unemployment. Poverty incidence is available for only three years, so the model that includes it rests on a smaller and uneven portion of the data, and it does not represent all regions and periods equally. Population is also a risky predictor: it may act as a proxy for urbanization, so the largest regions (such as NCR and CALABARZON) may appear to have higher unemployment because of their size rather than weaker labor conditions. To reduce this risk, the report presents results in terms of rates rather than raw counts, states the limitations clearly, and recommends that decision-makers compare regions using rates.
+
+# Part F. Logistic Regression
+
+**Outcome.** The binary outcome `high_unemployment` equals 1 if a region's unemployment rate is above the median of all regions in that year, and 0 otherwise. This matters for the decision-maker because it identifies regions that are high relative to their peers in the same year. The cut-off is relative, not absolute: because the median is taken each year, the outcome is 1 for about half of the regions every year.
+
+```{r logistic-model}
+set.seed(2027)
+idx_l <- sample(seq_len(nrow(d_analysis)), size = round(0.7 * nrow(d_analysis)))
+train_l <- d_analysis[idx_l, ]
+test_l  <- d_analysis[-idx_l, ]
+
+m_log <- glm(high_unemployment ~ lfpr_pct + pop_15plus_thousands + underemployment_rate_pct,
+             family = binomial, data = train_l)
+summary(m_log)
+```
+
+$$\log\left(\frac{p}{1-p}\right) = \beta_0 + \beta_1 X_1 + \beta_2 X_2 + \beta_3 X_3$$
+
+where p is the probability that the region is above the median, X₁ is LFPR, X₂ is population (thousands), and X₃ is underemployment.
+
+```{r logistic-or}
+exp(cbind(OR = coef(m_log), confint(m_log)))
+```
+
+**Odds ratios.** Population is the only predictor that is significant (p < 0.001). Each additional 1,000 people aged 15 and over multiplies the odds of being above the median by 1.001. Because that is a small change, it is more useful to say that each additional 100,000 people multiplies the odds by about 1.10. LFPR (OR = 0.99, p = 0.92) and underemployment (OR = 1.06, p = 0.20) are not significant in this model.
+
+```{r logistic-eval}
+prob <- predict(m_log, newdata = test_l, type = "response")
+pred <- factor(ifelse(prob > 0.5, 1, 0), levels = c(0, 1))
+actual <- factor(test_l$high_unemployment, levels = c(0, 1))
+
+cm <- confusionMatrix(pred, actual, positive = "1")
+cm
+
+roc_obj <- roc(actual, prob)
+auc(roc_obj)
+```
+
+**Results on the test set (threshold 0.5).** Accuracy was 72.5% (95% CI 58.3% to 84.1%), which is better than the no-information rate of 56.9% (p = 0.015). Sensitivity was 54.5%, specificity 86.2%, precision 75.0%, and AUC 0.80.
+
+**Which error is more costly?** A false negative (a high-unemployment region classified as low) is more costly for DOLE. It means a region that needs help is missed. In this test set there were 10 false negatives and 4 false positives. The threshold could be lowered (for example to 0.4) to increase sensitivity, at the cost of more false positives, which are cheaper to correct.
+
+# Part G. ANCOVA
+
+**Setup.** Outcome: unemployment rate. Grouping factor: poverty group (high or low, split at the median poverty incidence). Covariate: population aged 15 and over. The analysis uses the 51 rows with poverty data.
+
+```{r ancova-setup}
+d_anc <- d_analysis |>
+  filter(!is.na(poverty_incidence_families_pct)) |>
+  mutate(poverty_group = factor(if_else(poverty_incidence_families_pct >
+                                          median(poverty_incidence_families_pct),
+                                        "High poverty", "Low poverty"),
+                                levels = c("Low poverty", "High poverty")))
+
+d_anc |>
+  group_by(poverty_group) |>
+  summarise(n = n(), raw_mean = mean(unemployment_rate_pct))
+```
+
+**Homogeneity of regression slopes.** The interaction between poverty group and population should not be significant.
+
+```{r ancova-slopes}
+m_int <- lm(unemployment_rate_pct ~ poverty_group * pop_15plus_thousands, data = d_anc)
+Anova(m_int, type = 2)
+```
+
+The interaction was not significant (p = 0.669), so the slope of population is the same in both groups and ANCOVA can be used.
+
+```{r ancova-model}
+m_ancova <- lm(unemployment_rate_pct ~ pop_15plus_thousands + poverty_group, data = d_anc)
+Anova(m_ancova, type = 2)
+summary(m_ancova)
+```
+
+**Adjusted means.**
+
+```{r ancova-emmeans}
+adj_means <- emmeans(m_ancova, "poverty_group")
+adj_means
+pairs(adj_means)
+```
+
+| Group | Raw mean (%) | Adjusted mean (%) | 95% CI (adjusted) |
+|---|---|---|---|
+| Low poverty | 5.57 | 5.13 | 4.41 to 5.85 |
+| High poverty | 4.92 | 5.38 | 4.65 to 6.12 |
+
+**How the conclusion changed.** Before adjusting, the low-poverty regions had a higher mean unemployment rate (5.57% compared with 4.92%). After adjusting for population, the pattern reversed slightly, with high-poverty regions at 5.38% and low-poverty regions at 5.13%. The difference is not significant either way (adjusted difference 0.25 points, p = 0.642). Population was significant (F = 12.69, p < 0.001), so the raw difference reflected the fact that low-poverty regions contain more of the large regions, which have higher unemployment. The conclusion is that poverty group does not explain unemployment differences once population is taken into account.
+
+# Part H. Time-Series Forecasting
+
+The series is the PSA quarterly unemployment rate for the Philippines, using January, April, July, and October observations (87 quarters, from Q2 2005 to Q4 2026). The other months were not reported consistently in the source table.
+
+```{r ts-setup}
+d3 <- d3_clean |> arrange(period)
+d3_ts <- ts(d3$unemployment_rate_pct, start = c(2005, 2), frequency = 4)
+length(d3_ts)
+```
+
+## Decomposition
+
+```{r ts-decomp, fig.cap = "Figure 9. Additive decomposition of the quarterly unemployment rate. Source: PSA LFS."}
+decomp <- decompose(d3_ts, type = "additive")
+plot(decomp)
+```
+
+**Trend.** The trend declined gradually from about 8% in 2005 to about 5% in 2014 to 2019. It rose sharply in 2020 to about 12%, fell to about 4.5% in 2023, and rose slightly to about 5.5% by 2026.
+
+**Seasonal.** The seasonal pattern is regular but small, with an amplitude of about ±0.4 percentage points. Seasonality has little practical effect on this series.
+
+**Random.** The residual component is close to zero for most of the period. The large spike in 2020 (about +6 and −2 around the peak) is the pandemic shock.
+
+## Model comparison on the test set
+
+The training set ran to Q4 2025 (83 quarters), and the test set was the four quarters of 2026.
+
+```{r ts-models}
+train_ts <- window(d3_ts, end = c(2025, 4))
+test_ts   <- window(d3_ts, start = c(2026, 1))
+
+fc_snaive <- snaive(train_ts, h = 4)
+fc_ets    <- forecast(ets(train_ts), h = 4)
+fc_arima  <- forecast(auto.arima(train_ts), h = 4)
+
+acc_tab <- tibble(
+  model = c("snaive (baseline)", "ets", "auto.arima"),
+  RMSE  = c(accuracy(fc_snaive, test_ts)["Test set", "RMSE"],
+            accuracy(fc_ets, test_ts)["Test set", "RMSE"],
+            accuracy(fc_arima, test_ts)["Test set", "RMSE"]),
+  MAPE  = c(accuracy(fc_snaive, test_ts)["Test set", "MAPE"],
+            accuracy(fc_ets, test_ts)["Test set", "MAPE"],
+            accuracy(fc_arima, test_ts)["Test set", "MAPE"])) |>
+  mutate(across(where(is.numeric), ~ round(.x, 2)))
+kable(acc_tab, caption = "Table 8. Test-set accuracy of the three forecasting models")
+```
+
+The best model is **auto.arima**, which selected ARIMA(0,1,1), with RMSE 0.88 and MAPE 13.6%. ETS was nearly identical (RMSE 0.89, MAPE 13.6%). The seasonal naive baseline was the weakest (RMSE 0.96, MAPE 15.8%), which confirms that the seasonal component adds little.
+
+## Residual check
+
+```{r ts-residuals, fig.cap = "Figure 10. Residual diagnostics for the ARIMA(0,1,1) model."}
+best_fit <- auto.arima(train_ts)
+checkresiduals(best_fit)
+```
+
+The Ljung-Box test gave Q* = 2.39, df = 7, p = 0.935. There is no remaining autocorrelation, so the model is adequate.
+
+## Forecast for 2027 to 2029
+
+```{r ts-forecast, fig.cap = "Figure 11. Twelve-quarter forecast with 80% and 95% prediction intervals. Source: PSA LFS."}
+full_fc <- forecast(auto.arima(d3_ts), h = 12)
+full_fc
+autoplot(full_fc) +
+  labs(title = "Twelve-quarter forecast of the unemployment rate, 2027 to 2029",
+       x = "Year", y = "Unemployment rate (%)",
+       caption = "Source: PSA, Rates Key Employment Indicators")
+```
+
+The point forecast is flat at **5.55%** for every quarter. The uncertainty widens over time. For 2027 Q1, the 80% interval is 3.62% to 7.48%, and the 95% interval is 2.60% to 8.50%. For 2029 Q4, the 80% interval is 2.15% to 8.95%, and the 95% interval is 0.35% to 10.75%.
+
+**What this means for the decision-maker.** The best single estimate is that unemployment stays near 5.5%. But the band is wide, so a single number is not a reliable plan. A rise to 8% or above is within the 80% interval by 2028, and the 2020 shock shows such increases can happen quickly. The forecast should be used to set trigger thresholds rather than fixed targets.
+
+# Part I. Recommendations and Limitations
+
+## Summary table
+
+| Research question | Method (Part) | Key result | Meaning |
+|---|---|---|---|
+| RQ1: Which regional factors are most associated with unemployment? | Correlation and regression (B, D) | Population aged 15+: r = 0.48, R² = 0.19, p < 0.001. Model m3: adjusted R² = 0.82. | Labor force size and underemployment are the clearest links to unemployment. |
+| RQ2: Do high- and low-poverty regions differ in unemployment? | Mann-Whitney and Welch tests (C); ANCOVA (G) | Mann-Whitney p = 0.174; Welch p = 0.224; ANCOVA p = 0.642 | No evidence of a difference. Poverty does not explain unemployment here. |
+| RQ3: How accurately does the logistic model predict above-median regions? | Logistic regression (F) | Accuracy 72.5%; sensitivity 54.5%; specificity 86.2%; AUC 0.80 | Moderate accuracy. It misses about half of the high-unemployment regions. |
+| RQ4: What is the expected national unemployment over the next 12 quarters? | Time series, ARIMA(0,1,1) (H) | Flat forecast of 5.55%; 95% interval widens from 2.60–8.50% (2027 Q1) to 0.35–10.75% (2029 Q4) | The best estimate is about 5.5%, but the uncertainty is very large. |
+
+## Recommendations
+
+**1. Track underemployment and labor force size, not just the unemployment rate.** Underemployment was significantly associated with unemployment in the multiple regression (coefficient 0.11, p = 0.001), and population size was significant in every model (Parts D, E, and F). DOLE should compare regions using rates rather than raw counts, because large regions have higher counts even when they are not the worst off in rate terms.
+
+**2. Do not target employment programs on poverty incidence alone.** Poverty group did not predict unemployment differences in the tests (Part C: p = 0.17 to 0.22) or after adjusting for population (Part G: p = 0.64). Targeting should rely on direct labor market indicators.
+
+**3. Use the logistic model as a screening tool with a lower threshold.** Sensitivity of 54.5% means that almost half of the high-unemployment regions are missed (Part F). Because a missed region is costlier than a false alarm, a lower threshold (for example 0.4) should be tested before the model is used. The model should be combined with other information and not used alone.
+
+**4. Plan for uncertainty rather than a single forecast.** The forecast is flat at 5.5%, but the 2020 shock showed that unemployment can rise sharply in a short time (Part H). DOLE should set trigger thresholds, for example an alert when the quarterly rate rises above a set level, instead of relying on a single point estimate.
+
+## Limitations
+
+- **Limited poverty data.** Table 1a covers only 2018, 2021, and 2023. Only 51 region-years have poverty values, so every analysis that uses poverty has low statistical power.
+- **Family-based poverty measure.** Table 1a measures poverty incidence among families, not the population.
+- **The Negros Island Region is excluded.** It appears in the poverty data but not in the labor force table, so it is not part of the analysis.
+- **Sample size for the regression.** Model m3 has seven parameters and 36 training rows in the regression split, so overfitting is a risk. Its high adjusted R² (0.82) depends largely on the year effect and should be read with caution.
+- **Small test sets.** The forecast test set has four quarters, and the regression test set has 15 region-years. These are too small to firmly separate competing models.
+- **The 2020 pandemic year.** It affects the trend estimate, the regression coefficients, and the width of the forecast interval.
+- **D4 was not used to validate the regression model.** D4 is a country-level ILO estimate without LFPR, underemployment, or regional population, so it was used only for comparison with the PSA series (Figure 5).
+- **Correlation is not causation.** No result in this report establishes a cause.
+- **Minimum row requirement.** The D1 table has 85 raw rows, 170 region-year rows after reshaping, and 850 observations in long format. Confirmation from the instructor is needed on which count meets the guide's 300-row requirement.
+
+## Future work
+
+- **Regional quarterly unemployment data** from PSA, so that the time-series analysis can be done at the regional level rather than only nationally.
+- **Longer poverty series** (annual poverty data for all years), so that the poverty variables can be analyzed with the full sample and less dependence on a small subset.
+
+# References
+
+Philippine Statistics Authority. (2026). *TABLE 11.1 Total population 15 years old and over by employment status and region: 2014 to 2023* [Data set]. Philippine Statistical Yearbook, Chapter 11, Labor and Employment. Retrieved December 9, 2026, from https://openstat.psa.gov.ph/PXWeb/pxweb/en/DB/DB__3S__C11/0011B2BPYO0.px/
+
+Philippine Statistics Authority. (2026). *Table 1a. Annual per capita poverty threshold and poverty incidence among families with measures of precision* [Data set]. Full Year Poverty Statistics, Poverty. Retrieved December 9, 2026, from https://openstat.psa.gov.ph/PXWeb/pxweb/en/DB/DB__1F__FY/0021F3DF01A.px/
+
+Philippine Statistics Authority. (2026). *Rates key employment indicators: April 2005 to October 2026* [Data set]. Labor Force Survey. Retrieved December 9, 2026, from https://openstat.psa.gov.ph/PXWeb/pxweb/en/DB/DB__1B__LFS/0021B3FKEI2.px/
+
+World Bank. (2026). *Unemployment, total (% of total labor force) (modeled ILO estimate)* (SL.UEM.TOTL.ZS) [Data set]. World Development Indicators. Source: ILOSTAT. Retrieved December 9, 2026, from https://data.worldbank.org/indicator/SL.UEM.TOTL.ZS
+
+Ben-Shachar, M. S., Lüdecke, D., & Makowski, D. (2020). effectsize: Estimation of effect size indices and standardized parameters. *Journal of Open Source Software, 5*(56), 2815.
+
+Fox, J., & Weisberg, S. (2019). *An R companion to applied regression* (3rd ed.). Sage.
+
+Hyndman, R. J., & Khandakar, Y. (2008). Automatic time series forecasting: The forecast package for R. *Journal of Statistical Software, 27*(3), 1–22.
+
+Kuhn, M. (2008). Building predictive models in R using the caret package. *Journal of Statistical Software, 28*(5), 1–26.
+
+Lenth, R. (2026). *emmeans: Estimated marginal means, aka least-squares means* (R package). https://CRAN.R-project.org/package=emmeans
+
+Robin, X., Turck, N., Hainard, A., Tiberti, N., Lisacek, F., Sanchez, J.-C., & Müller, M. (2011). pROC: An open-source package for R and S+ to analyze and compare ROC curves. *BMC Bioinformatics, 12*, 77.
+
+Wickham, H., Averick, M., Bryan, J., Chang, W., McGowan, L. D., François, R., Grolemund, G., Hayes, A., Henry, L., Hester, J., Kuhn, M., Pedersen, T. L., Miller, E., Bache, S. M., Müller, K., Ooms, J., Robinson, D., Seidel, D. P., Spinu, V., . . . Yutani, H. (2019). Welcome to the tidyverse. *Journal of Open Source Software, 4*(43), 1686.
+
+Zeileis, A., & Hothorn, T. (2002). Diagnostic checking in regression relationships. *R News, 2*(3), 7–10.
+
+R Core Team. (2026). *R: A language and environment for statistical computing* (Version 4.6.2) [Computer software]. R Foundation for Statistical Computing. https://www.R-project.org/
+
+# Appendix
+
+## AI use statement
+
+AI assistance was used to explain R errors, to suggest code structure, and to draft wording for the report. The group reviewed all code and results, verified every number against the script output, and wrote the interpretations in this report. No data were generated or altered by AI.
+
+## Session information
+
+```{r session-info}
+sessionInfo()
+```

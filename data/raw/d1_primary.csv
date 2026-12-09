@@ -1,0 +1,88 @@
+"TABLE 11.1 Total Population 15 Years Old and Over by Employment Status and Region: 2014 to 2023"
+
+"Region";"Employment Status";"2014";"2015";"2016";"2017";"2018";"2019";"2020";"2021";"2022";"2023"
+"..NCR";"Philippines (in thousands)";8194.3;8250.5;8919.3;9087.0;9186.4;9758.3;9937.9;10107.4;10217.1;10320.5
+"..NCR";"Labor Force Participation Rate";64.5;62.9;62.9;61.1;60.3;60.5;57.5;60.8;62.5;62.4
+"..NCR";"Employment Rate";89.8;91.5;93.3;92.6;93.4;94.0;88.3;89.4;92.8;94.1
+"..NCR";"Unemployment Rate";10.2;8.5;6.7;7.4;6.6;6.0;11.7;10.6;7.2;5.9
+"..NCR";"Underemployment Rate";10.8;10.0;8.7;9.3;7.3;5.3;9.2;10.2;9.0;8.1
+"..CAR";"Philippines (in thousands)";1170.2;1187.7;1210.6;1240.9;1270.1;1210.1;1225.5;1251.4;1266.6;1280.0
+"..CAR";"Labor Force Participation Rate";67.8;67.1;66.1;62.7;61.9;61.4;61.4;64.1;66.5;65.6
+"..CAR";"Employment Rate";94.8;95.2;95.6;95.7;95.9;96.5;89.6;94.2;96.3;97.2
+"..CAR";"Unemployment Rate";5.2;4.8;4.4;4.3;4.1;3.5;10.4;5.8;3.7;2.8
+"..CAR";"Underemployment Rate";13.1;20.8;23.1;14.8;15.2;12.2;14.5;17.8;13.5;14.4
+"..Ilocos Region";"Philippines (in thousands)";3550.2;3587.0;3416.9;3469.9;3520.0;3492.9;3545.1;3585.4;3642.8;3641.4
+"..Ilocos Region";"Labor Force Participation Rate";61.7;61.3;62.0;58.9;61.7;61.6;62.6;65.2;66.6;64.7
+"..Ilocos Region";"Employment Rate";91.8;91.6;93.8;91.1;93.2;94.7;86.6;91.8;93.9;95.0
+"..Ilocos Region";"Unemployment Rate";8.2;8.4;6.2;8.9;6.8;5.3;13.4;8.2;6.1;5.0
+"..Ilocos Region";"Underemployment Rate";15.3;16.9;17.4;19.8;22.1;16.8;17.2;15.9;12.4;10.3
+"..Cagayan Valley";"Philippines (in thousands)";2300.6;2331.7;2327.1;2366.0;2402.5;2392.9;2442.0;2488.3;2515.3;2529.9
+"..Cagayan Valley";"Labor Force Participation Rate";67.0;67.0;65.7;63.4;63.9;62.9;61.3;65.7;65.9;64.9
+"..Cagayan Valley";"Employment Rate";96.4;96.8;96.9;96.8;97.0;96.4;91.3;94.0;96.0;97.6
+"..Cagayan Valley";"Unemployment Rate";3.7;3.2;3.1;3.2;3.0;3.6;8.7;6.0;4.0;2.4
+"..Cagayan Valley";"Underemployment Rate";11.6;11.1;12.8;13.6;19.6;16.1;16.8;21.8;16.4;10.7
+"..Central Luzon";"Philippines (in thousands)";7163.7;7281.8;7555.0;7752.0;7889.2;8333.1;8576.3;8788.0;9000.8;9142.8
+"..Central Luzon";"Labor Force Participation Rate";62.6;61.5;62.1;58.7;59.9;59.8;56.9;59.0;62.7;64.3
+"..Central Luzon";"Employment Rate";91.9;92.2;93.4;93.4;94.2;94.9;86.9;92.5;94.8;95.8
+"..Central Luzon";"Unemployment Rate";8.1;7.8;6.6;6.6;5.8;5.1;13.1;7.5;5.2;4.2
+"..Central Luzon";"Underemployment Rate";14.3;13.5;16.1;11.5;11.4;10.1;12.1;7.4;11.1;6.7
+"..CALABARZON";"Philippines (in thousands)";8462.6;8575.9;9538.6;9787.0;10095.7;10737.3;11096.5;11391.0;11668.3;11890.8
+"..CALABARZON";"Labor Force Participation Rate";65.5;64.5;64.2;63.7;62.7;64.0;61.7;64.6;64.5;63.4
+"..CALABARZON";"Employment Rate";92.0;92.0;92.9;93.0;93.4;93.8;88.4;89.4;93.6;94.6
+"..CALABARZON";"Unemployment Rate";8.0;8.0;7.2;7.0;6.6;6.2;11.6;10.6;6.4;5.4
+"..CALABARZON";"Underemployment Rate";18.6;18.2;15.6;14.0;13.4;11.7;17.2;17.2;15.4;14.7
+"..MIMAROPA";"Philippines (in thousands)";2001.3;2044.4;1997.0;2047.1;2093.4;2016.5;2048.7;2080.4;2114.9;2140.0
+"..MIMAROPA";"Labor Force Participation Rate";67.5;65.5;65.3;64.0;62.0;60.7;59.6;64.9;65.4;63.6
+"..MIMAROPA";"Employment Rate";95.6;96.7;95.9;95.2;95.3;95.7;92.7;92.1;95.5;96.4
+"..MIMAROPA";"Unemployment Rate";4.4;3.3;4.1;4.8;4.7;4.3;7.3;7.9;4.5;3.6
+"..MIMAROPA";"Underemployment Rate";19.6;20.8;21.8;23.7;20.6;19.5;23.9;27.7;22.2;20.4
+"..Bicol Region";"Philippines (in thousands)";3906.5;3971.9;3904.1;4017.4;4112.8;3886.5;3949.7;4028.3;4083.4;4125.0
+"..Bicol Region";"Labor Force Participation Rate";62.8;63.3;62.6;60.1;60.9;60.7;59.5;61.1;62.0;61.5
+"..Bicol Region";"Employment Rate";94.2;94.4;95.4;95.4;95.1;94.9;90.5;91.8;94.3;95.2
+"..Bicol Region";"Unemployment Rate";5.8;5.6;4.6;4.6;4.9;5.1;9.5;8.2;5.7;4.8
+"..Bicol Region";"Underemployment Rate";32.0;31.6;30.2;27.5;29.6;27.4;27.5;26.7;22.8;24.8
+"..Western Visayas";"Philippines (in thousands)";5269.8;5359.1;5248.8;5353.6;5459.2;5351.0;5423.6;5500.3;5556.9;5608.6
+"..Western Visayas";"Labor Force Participation Rate";64.1;63.1;64.2;61.6;61.2;59.1;58.7;63.4;64.0;63.9
+"..Western Visayas";"Employment Rate";94.2;94.6;95.2;94.6;94.7;95.3;92.2;93.4;94.8;95.9
+"..Western Visayas";"Unemployment Rate";5.8;5.4;4.8;5.4;5.3;4.7;7.8;6.6;5.2;4.1
+"..Western Visayas";"Underemployment Rate";21.4;21.3;19.3;16.7;18.6;11.2;11.7;20.4;16.3;13.7
+"..Central Visayas";"Philippines (in thousands)";4977.8;5073.6;5083.4;5192.7;5295.4;5322.0;5432.9;5537.6;5624.4;5698.8
+"..Central Visayas";"Labor Force Participation Rate";66.4;67.4;66.9;65.1;61.3;62.1;58.7;64.8;66.3;66.2
+"..Central Visayas";"Employment Rate";94.2;94.1;95.1;95.5;94.7;94.8;89.7;92.8;95.0;96.4
+"..Central Visayas";"Unemployment Rate";5.8;5.9;4.9;4.5;5.3;5.2;10.3;7.2;5.0;3.6
+"..Central Visayas";"Underemployment Rate";17.7;18.4;14.7;17.6;17.8;14.7;15.8;14.5;13.6;6.0
+"..Eastern Visayas";"Philippines (in thousands)";1708.9;1700.8;3006.2;3084.1;3155.3;3083.5;3130.9;3194.6;3245.4;3293.3
+"..Eastern Visayas";"Labor Force Participation Rate";64.9;62.8;62.3;60.3;61.2;60.4;58.2;63.2;62.7;63.8
+"..Eastern Visayas";"Employment Rate";94.2;94.6;95.5;95.5;95.8;95.6;92.0;93.4;95.1;96.2
+"..Eastern Visayas";"Unemployment Rate";5.8;5.4;4.5;4.5;4.2;4.4;8.0;6.7;4.9;3.8
+"..Eastern Visayas";"Underemployment Rate";31.2;31.8;29.9;22.6;21.4;20.3;20.1;20.9;16.0;17.3
+"..Zamboanga Peninsula";"Philippines (in thousands)";2256.0;2293.6;2485.5;2559.3;2617.0;2474.4;2511.3;2560.8;2592.9;2615.5
+"..Zamboanga Peninsula";"Labor Force Participation Rate";64.3;62.5;63.9;58.5;56.4;56.3;56.9;64.9;64.7;64.6
+"..Zamboanga Peninsula";"Employment Rate";96.5;96.5;96.3;96.0;95.9;96.3;90.1;96.0;95.9;96.9
+"..Zamboanga Peninsula";"Unemployment Rate";3.5;3.5;3.7;4.0;4.1;3.7;9.9;4.0;4.1;3.1
+"..Zamboanga Peninsula";"Underemployment Rate";20.1;18.5;22.5;17.3;18.9;16.4;17.0;14.8;13.9;12.0
+"..Northern Mindanao";"Philippines (in thousands)";3051.8;3109.3;3172.4;3254.0;3313.8;3299.6;3371.9;3451.6;3518.9;3573.4
+"..Northern Mindanao";"Labor Force Participation Rate";69.8;67.8;66.7;63.8;66.3;68.7;66.3;69.8;69.5;68.9
+"..Northern Mindanao";"Employment Rate";94.5;94.4;94.8;94.7;95.9;95.6;93.6;95.1;95.7;94.7
+"..Northern Mindanao";"Unemployment Rate";5.5;5.6;5.2;5.3;4.1;4.4;6.4;4.9;4.3;5.3
+"..Northern Mindanao";"Underemployment Rate";24.7;24.9;27.9;18.5;20.8;21.8;23.6;14.3;8.9;12.1
+"..Davao Region";"Philippines (in thousands)";3143.3;3182.1;3355.5;3438.3;3504.6;3493.4;3558.2;3644.7;3711.4;3772.8
+"..Davao Region";"Labor Force Participation Rate";65.6;64.2;62.9;62.7;60.3;59.8;57.5;60.9;62.6;64.2
+"..Davao Region";"Employment Rate";94.4;94.2;95.5;95.1;95.7;96.2;90.8;95.2;96.0;96.8
+"..Davao Region";"Unemployment Rate";5.6;5.8;4.5;4.9;4.3;3.8;9.2;4.8;4.0;3.2
+"..Davao Region";"Underemployment Rate";19.1;19.0;16.8;17.7;15.4;11.1;13.0;9.7;9.1;6.7
+"..SOCCSKSARGEN";"Philippines (in thousands)";2751.7;2797.6;2957.7;3086.2;3149.6;3135.4;3212.3;3298.4;3350.2;3048.2
+"..SOCCSKSARGEN";"Labor Force Participation Rate";65.3;65.0;64.3;62.2;61.7;63.9;62.9;67.7;71.5;69.3
+"..SOCCSKSARGEN";"Employment Rate";96.5;96.5;95.9;96.0;96.1;95.6;90.9;94.7;96.3;96.8
+"..SOCCSKSARGEN";"Unemployment Rate";3.5;3.5;4.1;4.0;3.9;4.4;9.1;5.3;3.7;3.2
+"..SOCCSKSARGEN";"Underemployment Rate";20.8;23.2;23.7;17.9;17.0;19.7;22.2;19.6;23.8;25.3
+"..Caraga";"Philippines (in thousands)";1762.3;1791.1;1986.5;1844.0;1884.7;1776.7;1804.1;1835.9;1859.2;1883.7
+"..Caraga";"Labor Force Participation Rate";66.3;64.7;63.6;62.1;64.4;62.4;63.5;67.8;67.9;73.2
+"..Caraga";"Employment Rate";94.8;94.3;94.9;94.9;95.9;95.2;92.4;94.3;95.6;97.0
+"..Caraga";"Unemployment Rate";5.2;5.7;5.1;5.1;4.1;4.8;7.6;5.7;4.4;3.0
+"..Caraga";"Underemployment Rate";25.0;26.2;28.0;23.1;25.2;18.2;23.0;25.9;23.5;16.2
+"..BARMM";"Philippines (in thousands)";2362.0;2398.2;2145.8;2311.2;2389.6;2379.7;2465.4;2557.1;2625.7;3044.9
+"..BARMM";"Labor Force Participation Rate";56.8;54.4;52.4;46.1;46.5;53.5;53.5;61.4;66.5;74.1
+"..BARMM";"Employment Rate";96.6;96.5;96.2;96.6;96.2;93.7;91.0;90.8;94.2;96.4
+"..BARMM";"Unemployment Rate";3.4;3.5;3.8;3.4;3.8;6.3;9.0;9.3;5.8;3.6
+"..BARMM";"Underemployment Rate";11.7;11.1;13.5;7.0;8.4;8.3;10.1;12.0;10.2;10.6

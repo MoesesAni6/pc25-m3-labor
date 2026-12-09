@@ -1,0 +1,10 @@
+step,rows_before,rows_after,reason
+"Import D1 (wide, 85 rows)",NA,85,Raw file na ini-import tulad ng PSA
+Pivot D1 to long (indicator x year),85,850,Ang bawat indicator at taon ay naging row (5 indicator x 10 taon x 17 rehiyon)
+Pivot D1 back to region-year,850,170,Isang row bawat rehiyon-taon para sa analysis
+Add binary outcome (D1),170,170,Mas mataas sa median ng taon ang unemployment
+Import D2 (wide),NA,18,Raw file na ini-import tulad ng PSA
+"Pivot D2 to long (threshold, incidence x year)",18,54,Ang bawat taon ay naging row (2 variable x 3 taon x 18 rehiyon)
+Harmonize region names (D2 to D1),54,54,Magkaiba ang pangalan ng rehiyon sa D1 at D2
+Left join D1 + D2,170,170,Left join sa region at year; ang NIR ay walang katapat sa D1 at hindi isinama
+Remove duplicates (region + year),170,170,"Walang nadoble, kaya walang natanggal"

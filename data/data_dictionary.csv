@@ -1,0 +1,24 @@
+dataset,variable,type,unit,description,source
+D1,region,character,none,Pangalan ng rehiyon (17 rehiyon),PSA TABLE 11.1
+D1,year,integer,year,Taon ng datos (2014-2023),PSA TABLE 11.1
+D1,pop_15plus_thousands,numeric,thousands of persons,Populasyon na 15 taong gulang pataas,PSA TABLE 11.1
+D1,lfpr_pct,numeric,percent,Labor force participation rate,PSA TABLE 11.1
+D1,employment_rate_pct,numeric,percent,Employment rate,PSA TABLE 11.1
+D1,unemployment_rate_pct,numeric,percent,Unemployment rate,PSA TABLE 11.1
+D1,underemployment_rate_pct,numeric,percent,Underemployment rate,PSA TABLE 11.1
+D1,unemp_median_year,numeric,percent,Median unemployment rate ng mga rehiyon sa taong iyon,Computed
+D1,high_unemployment,integer (0/1),binary,1 kung mas mataas sa median ng taon,Computed
+D1,high_unemployment_f,factor,category,Below median o Above median,Computed
+D1,year_f,factor,category,Taon bilang factor,Computed
+D2,region,character,none,Pangalan ng rehiyon (nilinis at tugma sa D1),PSA Table 1a
+D2,year,integer,year,Taon ng datos (2018 2021 2023),PSA Table 1a
+D2,poverty_threshold_php,numeric,PHP,Annual per capita poverty threshold,PSA Table 1a
+D2,poverty_incidence_families_pct,numeric,percent,Poverty incidence among families,PSA Table 1a
+D3,year,integer,year,Taon (2005-2026),PSA LFS
+D3,month,character,month,Buwan (Enero Abril Hulyo Oktubre lang ang ginamit),PSA LFS
+D3,unemployment_rate_pct,numeric,percent,National unemployment rate,PSA LFS
+D3,quarter,integer,1-4,Quarter ng taon,Computed
+D3,period,numeric,year,Taon at quarter bilang decimal,Computed
+D4,country,character,none,Pangalan ng bansa,World Bank WDI
+D4,year,integer,year,Taon (2005-2025),World Bank WDI
+D4,unemployment_rate_pct,numeric,percent,Unemployment rate (ILO modeled estimate),World Bank WDI
